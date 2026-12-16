@@ -1,92 +1,76 @@
-# FAQ
+# FAQ and troubleshooting
 
-Answers to the questions developers ask most often about Selldone CLI, including fixes for common errors.
+Start with the message above the error. **Check layout** covers account and version issues, **Build storefront** runs your project, **Package files** inspects its output, and **Upload to Selldone** sends the archive.
 
-### Do I need a paid account to deploy?
+## My first layout asks for Premium
 
-Yes. Deploying Layouts requires a premium account. The CLI stops with *Only premium users can deploy layouts* for other
-accounts. Subscribe at [selldone.com/shuttle/wallet/subscriptions](https://selldone.com/shuttle/wallet/subscriptions).
-If you cannot subscribe, the CLI suggests emailing Selldone when your Layout design is complete; free premium badges
-are offered to outstanding designers. See [Deployment Workflow](Deployment-Workflow#premium-requirement).
+One private package is free per account by default. Update the CLI first. Version 1.0.17 fixed an incorrect Premium prompt in older releases.
 
-### I get "Version is duplicated!". What should I do?
-
-Every deployment needs a new `version` for the same `package`. Increase `version` in `manifest.json` (for example
-`1.0.0` to `1.0.1`) and run `selldone deploy` again. The CLI also prints the existing Layout's dashboard URL.
-
-### The CLI says `manifest.json does not exist`.
-
-Run the CLI from the project root, the folder that contains `manifest.json`. The CLI always reads `./manifest.json`
-(or `./manifest-debug.json` in debug mode).
-
-### My package name is rejected.
-
-`package` and `version` may contain only lowercase letters, digits, `-` and `.`. The server also requires `package`
-to be 12–64 characters. Use a stable slug such as `my-custom-storefront` and never change it after the first
-deployment. See [manifest.json](Deployment-Workflow#manifestjson).
-
-### Which build script does the CLI run?
-
-`build-production`, with npm or yarn. Add it to `package.json` if your project does not have it:
-
-```json
-{ "scripts": { "build-production": "vite build" } }
+```sh
+npm install -g selldone-cli@latest
+selldone --version
+npm ls -g selldone-cli --depth=0
 ```
 
-The script must write the build to `dist/`. The CLI then zips the contents of `dist/` into `dist.zip`.
+Run these in the same terminal you use to deploy. Open [Developer → Layouts](https://selldone.com/developer/layouts) under the account shown during deployment.
 
-### The upload succeeded but the storefront does not load.
+- **No layouts yet.** Confirm the account has room for a new package. If the current CLI still refuses it, note the exact error and CLI version for support.
+- **1 of 1 used.** Copy the existing package ID to `manifest.json` and choose a new version. You can apply that package across multiple shops. Another package needs more capacity. [Compare your subscription options](https://selldone.com/shuttle/wallet/subscriptions).
+- **An unexpected package.** Verify the account before changing any files. [Switch accounts](https://github.com/selldone/cli/wiki/Authentication) if needed.
 
-The CLI does not check artifact paths. Make sure the ZIP contains `app/`, an unhashed `app/shop.js` and `app/shop.css`
-at its root, with no wrapper folder, then validate:
+## The command is missing or still shows the old version
 
-```shell
-python .agents/skills/package-selldone-storefront-layout/scripts/validate_layout_package.py dist --manifest manifest.json
-```
+Restart the terminal after installation. Check which executable it finds.
 
-See [Packaging Layouts](Packaging-Layouts).
+| Terminal | Check |
+| --- | --- |
+| Bash or zsh | `type -a selldone` |
+| PowerShell | `Get-Command selldone -All` |
 
-### The browser login does not come back to the CLI.
+Check `npm prefix -g` and confirm the executable directory for that Node installation is on your `PATH`. On Windows, try `selldone.cmd --version`. If a coding assistant uses a different terminal, check the version there too. For a project-local install, run `npm ls selldone-cli --depth=0` and `npx selldone --version` in the project.
 
-The CLI waits for the redirect on `http://localhost:3777/callback`. Make sure no other program uses port 3777, that
-your browser can reach `localhost`, and that you completed the login in the browser window the CLI opened. If the
-callback arrives without a code, the browser shows *Authentication failed - no code received.* Run the command again.
+## How do I sign in or list layouts?
 
-### How do I switch accounts or sign out?
+Run `selldone` in an interactive terminal. Choose **Sign in**, then **Layouts**. If the browser completes but the terminal waits, check for a six-digit verification prompt and confirm the browser can return to the same machine on port `3777`. [Sign-in troubleshooting](https://github.com/selldone/cli/wiki/Authentication#if-sign-in-stalls)
 
-Run `selldone` and choose **Logout**. This clears `~/.selldone-dev/.persist`. The next **Login** or **Deploy** opens
-the browser login again.
+## Why did the deployment stop before the build?
 
-### The CLI asks me to choose npm or yarn every time.
+- Run `selldone deploy` in the directory containing both `manifest.json` and `package.json`.
+- Replace a dotted package name with a valid ID for a **new** layout. When updating a layout, keep its assigned ID exactly. [Review the manifest rules](https://github.com/selldone/cli/wiki/Deployment-Workflow#manifestjson).
+- If the version is taken, check for an earlier successful upload. Choose a new version for a different build.
+- Type `yes` at the confirmation prompt. Enter alone or `y` cancels.
 
-The CLI detects the package manager from `npm_config_user_agent`, which is only set when npm or yarn launches the
-command. When you run `selldone` directly, it asks. Pick the one your project uses. See
-[Package manager detection](Commands#package-manager-detection).
+## New project stopped during setup
 
-### "New" stops at the setup step.
+If the clone failed, check `gh auth status`, Git and the destination folder. If `storefront/` already contains a checkout, open it and inspect the first installation or setup error. Check `node --version` against the [starter requirements](https://github.com/selldone/cli/wiki/Getting-Started). For a successful clone interrupted before setup, run `npm run setup` or `yarn run setup` in the checkout and follow the project's installation instructions. Finish the [manifest](https://github.com/selldone/cli/wiki/Deployment-Workflow#manifestjson) and [Vite settings](https://github.com/selldone/cli/wiki/Packaging-Layouts#configure-vite) manually if the CLI stopped before those steps.
 
-The **New** action runs `<package manager> setup` inside the cloned `storefront` folder. Yarn runs package scripts
-directly (`yarn setup`), while npm needs `npm run setup`. If the step fails with npm, finish it manually:
+## The build failed or started the wrong package manager
 
-```shell
-cd storefront
-npm run setup
-```
+Run `npm run build-production` or `yarn run build-production` directly and fix the first error. Check that the selected package manager is installed and matches the project. If the CLI prompts for a package manager, **Yarn** starts selected. Choose **npm** for an npm project.
 
-Then edit `manifest.json` with your package and name. If **New** reports that the `/storefront` directory exists,
-run it from a different folder or remove the old folder first.
+## The entry is missing, or preview shows a blank page
 
-### How do I keep the CLI up to date?
+Check that the build emits `dist/app/shop.js` with content. If you see `dist/1.0.2/shop.js`, [adjust Vite](https://github.com/selldone/cli/wiki/Packaging-Layouts#configure-vite). If the upload succeeds but chunks or fonts fail in preview, check browser network errors for missing files, incorrect capitalization or paths beginning at the domain root. [Check the archive](https://github.com/selldone/cli/wiki/Packaging-Layouts#validate-before-you-deploy).
 
-```shell
-npm update -g selldone-cli
-```
+## The upload failed or timed out
 
-The CLI is updated often, so update it each time you start working with it.
+| Signal | What to check |
+| --- | --- |
+| HTTP 401 or 403 | Confirm the owner and sign in again. For an API integration, verify the token scopes. |
+| HTTP 422 | Read the field errors. Check manifest types, version and ZIP size. |
+| HTTP 200 with `error: true` | Read `error_msg`. The application rejected the request. |
+| Progress reached 100% but no confirmation | Check the version list before retrying. The progress bar alone cannot confirm acceptance. |
 
-## Related
+[API request and response examples](https://github.com/selldone/cli/wiki/Layout-Deployment-API)
 
-- [Getting Started](Getting-Started)
-- [Commands](Commands)
-- [Report an issue](https://github.com/selldone/cli/issues)
-- [Selldone help center](https://selldone.com/help)
+## The upload succeeded but my shop still looks the same
+
+Wait until the version shows **Ready**. Open the intended shop, preview the exact version and save your selection. A domain can override the shop default. An externally hosted site has its own deployment process. To switch back, choose the earlier ready version or the standard storefront at the same scope. [Preview and rollback](https://github.com/selldone/cli/wiki/Preview-and-Rollback)
+
+## Can my AI assistant upload a layout through MCP?
+
+Check the tools and permissions exposed for the connected shop. An assistant with local terminal access can run the CLI with you. An MCP metadata update alone does not transfer the ZIP. [See the example prompts and upload options](https://github.com/selldone/cli/wiki/AI-and-MCP).
+
+## Still stuck?
+
+For account or capacity questions, use [Selldone Help](https://selldone.com/help). For a reproducible CLI bug, [open an issue](https://github.com/selldone/cli/issues) with your OS, Node and CLI versions, failing step and a minimal example. Remove tokens, verification codes, callback links and customer data. Follow the [security policy](https://github.com/selldone/.github/blob/main/SECURITY.md) for private vulnerability reports.

@@ -1,102 +1,78 @@
-# Getting Started
+# Getting started
 
-This page takes you from zero to a deployed Layout: install the CLI, get a storefront project, sign in and run your
-first deployment.
-
-## Prerequisites
-
-| Requirement | Details |
-|---|---|
-| Node.js | Version 14 or later (`engines.node` is `>=14.0.0`). npm or yarn. |
-| Selldone account | Sign up at [selldone.com](https://selldone.com). Deploying Layouts requires a **premium** account; see [Deployment Workflow](Deployment-Workflow#premium-requirement). |
-| A free local port | The login callback listens on `http://localhost:3777`. |
-| A web browser | Used for the OAuth2 sign-in page. |
-| A storefront project | A folder with `manifest.json` and a `build-production` script that writes to `dist/`. The [Storefront](https://github.com/selldone/storefront) project has both. |
-| GitHub CLI (optional) | Only needed for the **New** action, which clones the Storefront project with `gh`. |
+This guide takes you from an empty folder to a private layout you can preview on your own shop. If you already have a project, start with the CLI update, then [check your manifest](#3-check-the-project).
 
 ## 1. Install the CLI
 
-```shell
-npm install -g selldone-cli
+Use a [Selldone account](https://selldone.com) with access to the shop. Check [Developer → Layouts](https://selldone.com/developer/layouts) first. If you already have a layout, copy its package ID to avoid creating a second one.
+
+For the current [reference Storefront](https://github.com/selldone/storefront), install [Node.js](https://nodejs.org/en/download) 24.12.0 or later, npm and [Git](https://git-scm.com/downloads). The frontend can require a newer Node version than the CLI itself.
+
+```sh
+node --version
+npm --version
+npm install -g selldone-cli@latest
+selldone --version
 ```
 
-Other options: `npm install selldone-cli --save-dev` or `yarn add selldone-cli --dev`. The CLI changes often, so
-update it before each session:
+The npm package is `selldone-cli`. The installed command is `selldone`. The same install command updates an older CLI. If global installation is unavailable, install it in your project with `npm install --save-dev selldone-cli@latest` and run `npx selldone` or `npx selldone deploy` there.
 
-```shell
-npm update -g selldone-cli
+## 2. Choose one way to start
+
+### Create a project from the menu
+
+Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` if needed. This signs you in to GitHub so the starter can be cloned. Selldone sign-in happens separately.
+
+1. Open a parent directory where a folder named `storefront` does not already exist.
+2. Run `selldone` and choose **New project**. Pick npm or Yarn if prompted.
+3. The CLI clones the starter, installs dependencies and runs setup. Supply a unique package ID and a layout name when asked. For example, a store called Linen Studio could use `linen-studio-store` if available.
+4. The starter begins at `0.0.1`. In your own terminal, enter the new directory and start the development server.
+
+```sh
+cd storefront
+npm run serve
 ```
 
-## 2. Get a storefront project
+Use the URL printed by the development server. Test a listing, a product page and your cart.
 
-**Option A: let the CLI create it.** Run `selldone` in an empty working folder and choose **New**:
+### Clone the template yourself
 
-```shell
-mkdir layouts && cd layouts
-selldone
-# ? Please select an action:  New
-```
+This route uses Git directly. Use a parent folder without an existing `storefront` directory.
 
-The **New** action:
-
-1. Stops if a `storefront` folder already exists in the current directory.
-2. Detects your package manager or asks you to pick npm or yarn.
-3. Checks for the GitHub CLI (`gh`). If it is missing, it tries to install it (`apt-get` on Linux, `brew` on macOS,
-   `winget` on Windows) and asks you to reopen the terminal and run the command again.
-4. Runs `gh auth login` if you are not signed in to GitHub.
-5. Runs `gh repo clone selldone/storefront`, enters the `storefront` folder and runs `<package manager> install` and
-   `<package manager> setup`.
-6. Asks for a unique **package** name (12–64 characters, lowercase letters, digits, `-` and `.`) and a **Layout name**
-   (8–255 characters), then writes them to `manifest.json` with version `0.0.1`.
-
-**Option B: clone it yourself.**
-
-```shell
+```sh
 git clone https://github.com/selldone/storefront.git
 cd storefront
-yarn install
-yarn setup
+npm run setup
+npm install --force
+npm run serve
 ```
 
-Then edit `manifest.json`. See [Deployment Workflow](Deployment-Workflow#manifestjson) for the field rules.
+These are the [reference project's setup steps](https://github.com/selldone/storefront#readme). Use the installation instructions for your checked-out revision. The setup step needs a Git checkout to prepare its modules. With a manual clone, replace sample identifiers and review the [Vite output settings](https://github.com/selldone/cli/wiki/Packaging-Layouts#configure-vite).
 
-## 3. Sign in (optional)
+### Use an existing project
 
-Deploying signs you in automatically, but you can sign in first:
+Stay in its root directory. Install its dependencies with the project's package manager and follow its own preview instructions. Keep the existing package ID if this is an update. The deploy command leaves your build configuration alone.
 
-```shell
-selldone
-# ? Please select an action:  Login
-```
+## 3. Check the project
 
-Your browser opens the Selldone login page. After you approve, the CLI may ask for your six-digit 2FA code and then
-prints `You are logged in as: <name> (<email>)`. Details are on the [Authentication](Authentication) page.
+Before uploading, verify all three items.
 
-## 4. Deploy
+- The project root has a valid [manifest.json](https://github.com/selldone/cli/wiki/Deployment-Workflow#manifestjson) and a `package.json` with a `build-production` script.
+- Your production build emits a nonempty `dist/app/shop.js`. Use relative references for chunks, images and fonts. Run `npm run build-production` to check this locally.
+- The package belongs to your account or is a new, available ID. Choose an unused version.
 
-From the project root (the folder that contains `manifest.json`):
+## 4. Deploy and preview
 
-```shell
+From the same directory, run the following command.
+
+```sh
 selldone deploy
 ```
 
-The CLI validates the manifest, checks the version with Selldone, asks you to confirm by typing `yes`, runs
-`build-production`, zips `dist/` into `dist.zip` and uploads it.
+[Sign in](https://github.com/selldone/cli/wiki/Authentication) if prompted. Read the three fields in **Check layout**. Type the full word `yes` to proceed. Any other answer cancels before the build.
 
-![Success deploy message](https://raw.githubusercontent.com/selldone/cli/master/_docs/images/success-deploy-message.png)
+![The CLI asks the user to confirm the package and version before the build starts](https://raw.githubusercontent.com/selldone/cli/master/_docs/images/confirm-layout.png)
 
-When you see **DONE!**, open the printed link (`https://selldone.com/developer/layouts/<layout_id>`) or go to the
-[Layouts dashboard](https://selldone.com/developer/layouts) to manage the new version.
+After **Upload accepted**, open the printed link. When the version shows **Ready**, follow [Preview and rollback](https://github.com/selldone/cli/wiki/Preview-and-Rollback) to preview and save a selection. The dashboard guide includes [screenshots of each step](https://selldone.com/help/222-preview-and-apply-a-custom-storefront-layout).
 
-## 5. Release the next version
-
-1. Make your changes.
-2. Increase `version` in `manifest.json` (for example `0.0.1` to `0.0.2`). Every deployment needs a new version.
-3. Run `selldone deploy` again.
-
-## Next steps
-
-- [Commands](Commands): every command and menu action.
-- [Packaging Layouts](Packaging-Layouts): make sure your build matches the Layout contract.
-- [FAQ](FAQ): fixes for common errors.
-- [Storefront wiki](https://github.com/selldone/storefront/wiki): build and customize the storefront itself.
+**Next release** · Keep your package ID, update `version` and run `selldone deploy` again. [See the full workflow](https://github.com/selldone/cli/wiki/Deployment-Workflow).

@@ -1,92 +1,60 @@
 # Commands
 
-Selldone CLI installs one executable, `selldone`. You can run a deployment directly or open an interactive menu with
-all actions. This page lists every command, every menu action and the debug mode.
+Use `selldone` in an interactive terminal. Use `selldone deploy` when you already know which project you want to upload.
 
-## Command line
-
-| Command | Description |
-|---|---|
-| `selldone` | Prints the Selldone banner and opens the interactive menu. |
-| `selldone deploy` | Builds and deploys the Layout in the current folder. Same as **Deploy** in the menu. |
-| `selldone --debug` | Opens the interactive menu in debug mode (see [Debug mode](#debug-mode)). |
-
-Inside a checkout of this repository you can also run the CLI without installing it:
-
-```shell
-npm run deploy    # runs: node main.mjs
-```
+| Command | What it does |
+| --- | --- |
+| `selldone` | Opens the interactive menu. With input or output redirected it prints help. |
+| `selldone deploy` | Checks your account and manifest, asks for confirmation, builds, packages and uploads. |
+| `selldone --version` | Prints the installed version. |
+| `selldone --help` | Lists the available command and options. |
+| `selldone deploy --help` | Shows deploy help without opening sign-in or starting a build. |
 
 ## Interactive menu
 
-Run `selldone` with no arguments to choose an action. **Deploy** is selected by default.
+![The signed-in menu with Deploy selected and Layouts below it](https://raw.githubusercontent.com/selldone/cli/master/_docs/images/run-selldone-cli.png)
 
-```text
-? Please select an action: (Use arrow keys)
-  New                 Creat new layout project.
-❯ Deploy              Build and upload your Vue storefront layout.
-  Login               Login to your Selldone account.
-  Exit
+Move with the arrow keys and press Enter. **Deploy** starts selected. Menu actions such as **Layouts** and **Sign in** are available through `selldone`. They are not standalone subcommands.
+
+| Menu action | When visible | What to expect |
+| --- | --- | --- |
+| **New project** | Always | Clones [Storefront](https://github.com/selldone/storefront) into a new `storefront/` folder. Choose a package ID and name. |
+| **Deploy** | Always | Uses the current directory and starts sign-in if needed. |
+| **Layouts** | Saved login | Shows account capacity and the returned layouts, including package IDs and Stable and Beta versions. |
+| **Sign in** | No saved login | Opens a browser for [authentication](https://github.com/selldone/cli/wiki/Authentication). |
+| **Sign out** | Saved login | Removes this device's saved CLI login. |
+| **Exit** | Always | Leaves the menu. |
+
+## Reading the terminal
+
+On a wide terminal the menu includes descriptions. On narrow screens the labels remain and long values can move to a separate line. The four numbered deployment steps identify where an error occurred. The upload progress bar appears in a compatible interactive terminal.
+
+To keep the text and Unicode indicators without color, set `NO_COLOR` for the session.
+
+**Bash or zsh**
+
+```sh
+NO_COLOR=1 selldone
 ```
 
-The menu changes depending on whether a token is saved on your computer:
+**PowerShell**
 
-| Action | Shown when | What it does |
-|---|---|---|
-| **New** | Always | Clones [selldone/storefront](https://github.com/selldone/storefront) into a `storefront` folder with the GitHub CLI, installs dependencies, runs `setup`, asks for a package and name, and writes `manifest.json` with version `0.0.1`. See [Getting Started](Getting-Started#2-get-a-storefront-project). |
-| **Deploy** | Always | Runs the full [deployment workflow](Deployment-Workflow). |
-| **Layouts** | Signed in | Calls `GET https://api.selldone.com/developer/layouts` and prints a table with **Package**, **Name**, **Verified At**, **Penalty At**, **Version Stable**, **Version Beta** and **Created At**. |
-| **Logout** | Signed in | Clears the saved access token and exits. |
-| **Login** | Signed out | Runs the [OAuth2 login](Authentication), prints `You are logged in as: <name> (<email>)` and exits. |
-| **Exit** | Always | Exits the CLI. |
-
-## Files the CLI reads and writes
-
-| Path | Used for |
-|---|---|
-| `./manifest.json` | Layout metadata; validated and uploaded with every deployment. |
-| `./package.json` scripts | The CLI runs the `build-production` script. |
-| `./dist/` | Build output; its contents are compressed into the ZIP. |
-| `./dist.zip` | The ZIP created by the CLI and uploaded to Selldone. |
-| `~/.selldone-dev/.persist` | Saved access token (`.persist-debug` in debug mode). |
-
-## Package manager detection
-
-The build step runs `npm run build-production` or `yarn run build-production`. The CLI reads the
-`npm_config_user_agent` environment variable, which npm and yarn set when they run a script. When it is not set (for
-example, when you call `selldone` directly), the CLI asks:
-
-```text
-? Unable to detect package manager. Please choose (npm/yarn): (Use arrow keys)
-❯ npm
-  yarn
+```powershell
+$env:NO_COLOR = '1'
+selldone
+Remove-Item Env:NO_COLOR
 ```
 
-The default answer is `yarn`. The **New** action uses the same choice for `install` and `setup`.
+The CLI uses plain status lines in redirected output. Deployment still requires confirmation. There is no unattended `--yes` flag. For a separate integration, see the [deployment API](https://github.com/selldone/cli/wiki/Layout-Deployment-API).
+
+## Files and package managers
+
+- Run **Deploy** where `manifest.json` and `package.json` live. The build writes `dist/app/` and the CLI creates or replaces `dist.zip`.
+- If the environment identifies npm or Yarn, the CLI uses that package manager. Otherwise it asks. **Yarn** is the default in that prompt. Choose **npm** if that is what the project uses.
+- A preview server runs separately. The CLI runs `build-production` again before uploading.
 
 ## Debug mode
 
-Debug mode exists for developing Selldone itself against a local backend. You normally do not need it.
+`--debug` targets a local Selldone development environment with a separate saved login. It can select `manifest-debug.json` and can skip the build when `dist.zip` exists. It still packages the current `dist/app/` and can upload it to that environment. For an offline check, run the [build and validation steps](https://github.com/selldone/cli/wiki/Packaging-Layouts) instead.
 
-```shell
-selldone --debug
-```
-
-When enabled, the CLI prints `DEBUG MODE ENABLED!` and:
-
-| Setting | Normal | Debug |
-|---|---|---|
-| Manifest file | `./manifest.json` | `./manifest-debug.json` if it exists, otherwise `./manifest.json` |
-| OAuth client ID | `6663` | `200` |
-| Selldone web URL | `https://selldone.com` | `http://127.0.0.1:9000` |
-| API base | `https://api.selldone.com` | `http://api.localhost:9000` |
-| Token file | `~/.selldone-dev/.persist` | `~/.selldone-dev/.persist-debug` |
-| Build | Always runs `build-production` | Skipped when `dist.zip` already exists; the CLI zips the current `dist/` again and uploads it |
-
-Use `selldone --debug` and pick **Deploy** from the menu so debug settings are applied before deployment starts.
-
-## Next steps
-
-- [Deployment Workflow](Deployment-Workflow)
-- [Authentication](Authentication)
-- [FAQ](FAQ)
+[Create a project](https://github.com/selldone/cli/wiki/Getting-Started) · [Follow a deployment](https://github.com/selldone/cli/wiki/Deployment-Workflow) · [Troubleshooting](https://github.com/selldone/cli/wiki/FAQ)

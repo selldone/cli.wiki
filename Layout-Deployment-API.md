@@ -1,150 +1,100 @@
-# Layout Deployment API
+# Layout deployment API
 
-This page documents the two HTTP endpoints Selldone CLI calls to deploy a Layout: the version check and the upload.
-Use it to understand CLI errors or to build your own deployment tooling (for example in CI).
+Use the [Selldone developer documentation](https://selldone.com/documents) when building your own integration. If you only need to publish a storefront from your laptop, [the CLI](https://github.com/selldone/cli/wiki/Deployment-Workflow) handles sign-in and both requests.
 
-## Overview
+## Access and prerequisites
 
-The CLI checks that the requested version is available before uploading the built Layout. Both requests include
-`Authorization: Bearer <access_token>` and `Accept: application/json`.
+The API base URL is `https://api.selldone.com`. Use an access token for the layout owner, send `Accept: application/json` and authenticate with `Authorization: Bearer <access_token>`.
 
-| Action | Endpoint | Content type | Required backend scope |
-| --- | --- | --- | --- |
-| Check version | `POST https://api.selldone.com/developer/layouts/check-version` | `application/json` | `SCOPE_SELLDONE_DEVELOPER_READ` |
-| Upload deployment | `POST https://api.selldone.com/developer/layouts/deploy` | `multipart/form-data` | `SCOPE_SELLDONE_DEVELOPER_WRITE` |
+| Action | Endpoint | Required scope |
+| --- | --- | --- |
+| [Check a version](https://selldone.com/documents/layouts/api.developer.layouts.check_version) | `POST /developer/layouts/check-version` | `selldone:developer:read` |
+| [Upload a build](https://selldone.com/documents/layouts/api.developer.layouts.deploy) | `POST /developer/layouts/deploy` | `selldone:developer:write` |
 
-The access token comes from the CLI's [OAuth2 login](Authentication).
+For the two-request example, use both scopes on a [personal developer token](https://selldone.com/developer/access/personal). Keep it outside the storefront, Git and chat. Revoke a one-time token when finished.
+
+You need a [valid manifest](https://github.com/selldone/cli/wiki/Deployment-Workflow#manifestjson) and a [layout ZIP](https://github.com/selldone/cli/wiki/Packaging-Layouts#make-a-zip-for-the-api) containing the `app/` tree. The following examples run in **Bash** from that project folder. Use a copy of the release manifest containing only the documented release fields. Skip the upload if the same version was already submitted through the CLI.
 
 ## 1. Check version
 
-The request body contains:
-
-| Field | Type | Validation |
-| --- | --- | --- |
-| `package` | string | Required; 12–64 characters; must match `^[A-Za-z0-9.-]+$` |
-| `version` | string | Required; 1–64 characters; must match `^[A-Za-z0-9.-]+$` |
+The request body is JSON with the package and version from your manifest. Example values are shown below.
 
 ```json
 {
-  "package": "com.example.layout",
-  "version": "1.0.0"
+  "package": "linen-studio-store",
+  "version": "1.0.2"
 }
 ```
 
-Example request:
+Use the same Bash session for both requests. The hidden prompt keeps the token out of command history. The authorization header is passed to curl through standard input.
 
-```shell
-curl -X POST "https://api.selldone.com/developer/layouts/check-version" \
-     -H "Authorization: Bearer <access_token>" \
-     -H "Accept: application/json" \
-     -H "Content-Type: application/json" \
-     -d '{"package":"com.example.layout","version":"1.0.0"}'
+```bash
+read -rsp 'Developer token: ' SD_TOKEN
+printf '\n'
+CHECK_BODY=$(node -p "const {package: id,version}=require('./manifest.json'); JSON.stringify({package:id,version})")
+printf 'Authorization: Bearer %s\n' "$SD_TOKEN" |
+  curl -sS --fail-with-body -H @- \
+    -H 'Accept: application/json' \
+    -H 'Content-Type: application/json' \
+    --data "$CHECK_BODY" \
+    https://api.selldone.com/developer/layouts/check-version
 ```
 
-When the version is available, the HTTP `200` response is:
+An available version for a new package can produce this response.
 
 ```json
 {
   "success": true,
-  "version": "1.0.0",
+  "version": "1.0.2",
   "layout": null
 }
 ```
 
-`layout` contains the existing Layout object when the package already exists, or `null` for a new package. A duplicate
-version returns an application-level error response:
-
-```json
-{
-  "error": true,
-  "error_msg": "Version is duplicated! Please change the version in the 'manifest.json' and try again.",
-  "layout": {}
-}
-```
-
-The shown API implementation also returns the duplicate result with HTTP `200`; consumers must therefore check
-`success` or `error` in the response body. Invalid parameters return HTTP `422` validation errors.
+An existing package can return a layout object instead. A successful check does not reserve the version. Stop if the response contains an error. For a duplicate, change the version in the manifest, rebuild if necessary, and check again.
 
 ## 2. Upload deployment
 
-The upload request is `multipart/form-data`. Let the HTTP client generate the multipart boundary.
+Send a multipart request with two fields. Let curl set the multipart boundary.
 
-| Part | Type | Validation |
-| --- | --- | --- |
-| `manifest` | text containing JSON | Required and must contain valid JSON |
-| `file` | ZIP file | Required; ZIP MIME type; maximum `51,200 KiB` (50 MiB); must pass the ClamAV scan |
+| Field | Content |
+| --- | --- |
+| `manifest` | Text containing the JSON release manifest |
+| `file` | A ZIP file, up to 50 MiB, containing `app/shop.js` and its assets |
 
-The decoded `manifest` JSON uses this schema:
+This example reads `layout.zip` from the current folder. Using `manifest=<manifest.json` sends the file contents as a text field. The `@` in the ZIP field sends a file attachment.
 
-| Field | Type | Validation |
-| --- | --- | --- |
-| `package` | string | Required; 12–64 characters; must match `^[A-Za-z0-9._-]+$` |
-| `version` | string | Required; 1–64 characters; must match `^[A-Za-z0-9._-]+$` |
-| `name` | string | Required; 8–255 characters |
-| `description` | string or `null` | Optional; include it as `null` when there is no description |
-| `storefront` | boolean | Required |
-| `backoffice` | boolean | Required |
-
-```json
-{
-  "package": "com.example.layout",
-  "version": "1.0.0",
-  "name": "Example Layout",
-  "description": null,
-  "storefront": true,
-  "backoffice": false
-}
+```bash
+printf 'Authorization: Bearer %s\n' "$SD_TOKEN" |
+  curl -sS --fail-with-body -H @- \
+    -H 'Accept: application/json' \
+    -F 'manifest=<manifest.json' \
+    -F 'file=@layout.zip;type=application/zip' \
+    https://api.selldone.com/developer/layouts/deploy
+unset SD_TOKEN CHECK_BODY
 ```
 
-Example request:
-
-```shell
-curl -X POST "https://api.selldone.com/developer/layouts/deploy" \
-     -H "Authorization: Bearer <access_token>" \
-     -H "Accept: application/json" \
-     -F "file=@dist.zip;type=application/zip" \
-     -F "manifest=<manifest.json"
-```
-
-For compatibility with the complete CLI flow, use lowercase letters, digits, dots, and hyphens in `package` and
-`version`. Although the upload validator accepts underscores, the version-check endpoint does not. The current CLI also
-requires at least one of `storefront` or `backoffice` to be `true`.
-
-A successful upload returns HTTP `200`:
+A successful response includes the layout and deployment. This shortened example shows the link between them.
 
 ```json
 {
   "success": true,
-  "message": "Layout uploaded successfully!",
-  "layout": {},
-  "deploy": {
-    "layout_id": 123
-  }
+  "layout": { "id": 42 },
+  "deploy": { "layout_id": 42 }
 }
 ```
 
-`layout` and `deploy` are the serialized server-side model objects; their complete field sets may evolve. The CLI uses
-`deploy.layout_id` to print the Layout management URL. Before returning, the server creates or reuses the Layout,
-creates a new deployment, and sets the deployment version as `layout.version_beta`. Invalid multipart fields or manifest
-content return HTTP `422` validation errors. Decoded-manifest errors are returned as a field-keyed JSON error bag; the
-application's standard validation envelope is used for invalid top-level multipart fields.
+Open [Developer → Layouts](https://selldone.com/developer/layouts) and find the returned layout. Wait for the intended version to become **Ready** before [previewing and assigning it](https://github.com/selldone/cli/wiki/Preview-and-Rollback). Neither request changes a shop selection.
 
-## Related endpoints
+## List layouts
 
-### List Layouts
+The CLI's **Layouts** menu calls `GET /developer/layouts` with the signed-in account. When checking an earlier upload, match the `package` in the returned `layouts` array. Compare `version_stable` and `version_beta` with the release you expect and open [Developer → Layouts](https://selldone.com/developer/layouts) to check its status. A shop's selected version is managed separately.
 
-The CLI's **Layouts** action calls `GET https://api.selldone.com/developer/layouts` with the same bearer token and
-prints the `layouts` array (package, name, verified_at, penalty_at, version_stable, version_beta, created_at). The
-CLI exits with the `error_msg` when the response contains `error`.
+## Handle failures
 
-### Related shop Layout route
+- Check the HTTP status **and** the response body. A business error can return HTTP 200 with `error: true` and an `error_msg`. Require `success: true` before continuing.
+- For HTTP 422, inspect the field errors. Check the JSON types, package spelling, ZIP content and file size.
+- For an authorization error, check the owning account and the scope for that request.
+- For a capacity error, confirm that you kept the existing package ID when releasing an update.
+- If the request times out, check the version list before you send another upload. Do not retry an accepted version blindly.
 
-`POST /shops/{shop_id}/layout` is routed to `ShopLayoutController::api_setShopLayout`, with `shop_id` as a path
-parameter. It is not called by the current CLI. The route declaration alone does not define its authorization scope,
-request body, response schema, or API host, so those details are intentionally not inferred here.
-
-## Next steps
-
-- [Deployment Workflow](Deployment-Workflow)
-- [Packaging Layouts](Packaging-Layouts)
-- [Selldone API documents](https://selldone.com/documents)
+[Authentication](https://github.com/selldone/cli/wiki/Authentication) · [API and CLI walkthrough](https://selldone.com/help/220-build-and-deploy-a-private-custom-layout) · [Troubleshooting](https://github.com/selldone/cli/wiki/FAQ)

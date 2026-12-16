@@ -1,135 +1,80 @@
-# Deployment Workflow
+# Deployment workflow
 
-`selldone deploy` (or **Deploy** in the menu) turns the project in the current folder into a new Layout version on
-Selldone. This page explains every step, the `manifest.json` rules and the premium requirement, so you know what to
-fix when a step stops.
+A **layout** is a storefront app identified by its package. A **version** is one uploaded build of that layout. A **selection** tells a shop or address which ready layout to display. These are separate decisions.
 
-## The steps
+## Check capacity before you start
 
-```text
-selldone deploy
-  │
-  ├─ 1. Authenticate ........ saved token → 2FA status check, or browser login
-  ├─ 2. Premium check ....... only premium accounts can deploy
-  ├─ 3. Manifest check ...... ./manifest.json fields
-  ├─ 4. Version check ....... POST /developer/layouts/check-version
-  ├─ 5. Confirmation ........ type "yes"
-  ├─ 6. Build ............... npm|yarn run build-production
-  ├─ 7. ZIP ................. contents of dist/ → dist.zip
-  └─ 8. Upload .............. POST /developer/layouts/deploy (file + manifest)
-```
+Open [Developer → Layouts](https://selldone.com/developer/layouts) or run `selldone` and choose **Layouts** after signing in.
 
-### 1. Authenticate
+![Linen Studio uses one of one slots. Stable is 1.0.1 and Beta is 1.0.2.](https://raw.githubusercontent.com/selldone/cli/master/_docs/images/layout-versions.png)
 
-If `~/.selldone-dev/.persist` holds a token, the CLI prints `You are already authenticated.` and checks the 2FA status.
-If no token is saved, it starts the browser login. If the saved token is rejected, the CLI clears it and starts the
-browser login again. See [Authentication](Authentication).
+In this example, **1 of 1 used** still allows another version of `linen-studio-store`. The **Stable** and **Beta** values describe the layout's releases. Check the shop's saved selection to find out which version its customers see.
 
-### 2. Premium check
+### Free layout and account limits
 
-The CLI prints the signed-in user and stops unless the account is premium. See [Premium requirement](#premium-requirement).
-
-### 3. Manifest check
-
-The CLI reads `./manifest.json` and stops with an error when a rule is broken. See [manifest.json](#manifestjson).
-
-### 4. Version check
-
-The CLI sends `package` and `version` to `POST https://api.selldone.com/developer/layouts/check-version`. If the
-version is already used, it prints the error and, when the Layout exists, its dashboard URL
-(`https://selldone.com/developer/layouts/<id>`). Details: [Layout Deployment API](Layout-Deployment-API#1-check-version).
-
-### 5. Confirmation
-
-The CLI prints the Layout name, version, package and supported targets (Storefront and/or Backoffice) and asks:
-
-```text
-❓  Is the name "My Custom Storefront" and version "1.0.0" correct? (yes/no):
-```
-
-Only `yes` (any letter case) continues. Any other answer stops the deployment.
-
-### 6. Build
-
-The CLI runs `build-production` with npm or yarn (see [Package manager detection](Commands#package-manager-detection))
-and prints the build output. If the build fails, it prints the error and stops.
-
-### 7. ZIP
-
-The contents of `dist/` are compressed with maximum compression into `dist.zip` in the project root. The `dist/`
-folder itself is **not** included, so `dist/app/shop.js` becomes `app/shop.js` in the ZIP. The required structure is
-described in [Packaging Layouts](Packaging-Layouts).
-
-### 8. Upload
-
-The CLI uploads a `multipart/form-data` request with two parts, `file` (`dist.zip`) and `manifest` (the text of
-`manifest.json`), and shows a progress bar. On success it prints:
-
-- the server message (for example `Layout uploaded successfully!`),
-- a **Layout** table and a **Deploy** table,
-- **DONE!** with the management URL `https://selldone.com/developer/layouts/<layout_id>`.
-
-The server creates or reuses the Layout, creates a new deployment and sets this version as the Layout's beta version
-(`version_beta`). Details: [Layout Deployment API](Layout-Deployment-API#2-upload-deployment).
+Each account includes one private layout by default. You can upload new versions of that package and assign it to multiple eligible shops. A second package needs another slot. [Premium](https://selldone.com/shuttle/wallet/subscriptions) increases the default allowance to ten. Your dashboard shows the limit for your account.
 
 ## manifest.json
 
-`manifest.json` lives in the project root, outside `dist/`. It is uploaded as a separate form field; a manifest inside
-the ZIP is not used.
+Keep this file beside `package.json`. Use an ID you own and an unused version.
 
 ```json
 {
-  "package": "my-custom-storefront",
-  "version": "1.0.0",
-  "name": "My Custom Storefront",
+  "package": "linen-studio-store",
+  "name": "Linen Studio",
+  "version": "1.0.2",
   "description": null,
   "storefront": true,
   "backoffice": false
 }
 ```
 
-| Field | Checked by the CLI | Checked by the server |
-|---|---|---|
-| `package` | Required. Must match `^[a-z0-9\-.]+$` (lowercase letters, digits, `-`, `.`). | 12–64 characters. The unique, permanent identifier of your Layout. |
-| `version` | Required. Must match `^[a-z0-9\-.]+$`. | 1–64 characters. Must not have been deployed before for this package. |
-| `name` | Required. | 8–255 characters. |
-| `description` | — | String or `null`. Include the key. |
-| `storefront` | At least one of `storefront` and `backoffice` must be `true`. | Boolean. |
-| `backoffice` | At least one of `storefront` and `backoffice` must be `true`. | Boolean. |
+| Field | Rule for a storefront release |
+| --- | --- |
+| `package` | 12–64 characters. Use lowercase letters and digits, with single hyphens between groups. No dots, underscores or leading or trailing separators. Keep this identity across releases. |
+| `name` | A descriptive name of 8–255 characters. |
+| `version` | 1–64 characters. Use lowercase letters and digits with single dots or hyphens between groups, such as `1.0.3-beta.1`. Each version must be unused for this package. |
+| `description` | A string or `null`. Optional for the CLI. Use `null` when empty for compatibility with the offline validator. |
+| `storefront` | Boolean. Set to `true` for the storefront. |
+| `backoffice` | Boolean. Set to `false` for a storefront-only layout. Both flags must be present and at least one must be true. |
 
-Recommendations:
+The CLI sends release fields separately from the ZIP. Keep any build settings your project needs in place. Local settings such as `deploy_server` and `deploy_path` are omitted from the release metadata.
 
-- Use a lowercase slug with letters, digits and single hyphens for `package`, and keep it the same for every release.
-  The **New** wizard warns: do not change the package after the first publish.
-- Use lowercase letters, digits, dots and hyphens for `version`. Underscores are rejected by the version check.
-- Set `storefront: true` for a storefront Layout.
-- Other keys in your manifest (the Storefront project also has `deploy_server` and `deploy_path`) are sent as part of
-  the manifest text; the fields above are the ones the deploy endpoint validates.
+## Run the four steps
 
-Common manifest errors printed by the CLI:
+```sh
+selldone deploy
+```
 
-| Message | Fix |
-|---|---|
-| `manifest.json does not exist.` | Run the CLI from the folder that contains `manifest.json`. |
-| `The manifest.json file is missing either the name or the version field.` | Add `name` and `version`. |
-| `One of the storefront or backoffice field is required in the manifest.json to be true.` | Set `storefront` or `backoffice` to `true`. |
-| `The package field [...] must be lowercase alphanumeric and can contain dashes, or dots.` | Remove uppercase letters, spaces and other characters from `package`. |
-| `The version field [...] must be lowercase alphanumeric and can contain dashes, or dots.` | Fix `version` the same way. |
-| `Version is duplicated! Please change the version in the 'manifest.json' and try again.` | Increase `version`. |
+### 1. Check layout
 
-## Premium requirement
+The CLI verifies your sign-in, validates the manifest and asks Selldone whether the version is available. Review the displayed fields. Type `yes` to continue. Typing `y`, `no` or just pressing Enter cancels. Passing the version check does not reserve a package or guarantee capacity.
 
-Deploying Layouts is a premium feature. For a non-premium account, the CLI prints:
+![Linen Studio package and version at the upload confirmation prompt](https://raw.githubusercontent.com/selldone/cli/master/_docs/images/confirm-layout.png)
 
-> Only premium users can deploy layouts. Please upgrade your account to premium. It costs only $8 per month or $84 per year.
+### 2. Build storefront
 
-Subscribe at [selldone.com/shuttle/wallet/subscriptions](https://selldone.com/shuttle/wallet/subscriptions). The CLI
-also says that if you cannot subscribe, you can email Selldone once you have completed your Layout design, and that
-free premium badges are offered to the most outstanding designers. Premium users see
-`You're a premium user. You can deploy layouts for free.`
+The CLI runs `npm run build-production` or `yarn run build-production`. Fix any build errors in the project before retrying. For local testing, use the starter's `serve` script separately.
 
-## Next steps
+### 3. Package files
 
-- [Packaging Layouts](Packaging-Layouts)
-- [Layout Deployment API](Layout-Deployment-API)
-- [FAQ](FAQ)
+The CLI packages `dist/app/` as `app/` in `dist.zip`. It checks for a nonempty `app/shop.js` and adds an empty `app/shop.css` when needed. [Review the archive requirements](https://github.com/selldone/cli/wiki/Packaging-Layouts) before troubleshooting a failed build.
+
+### 4. Upload to Selldone
+
+![The progress bar reaches 100 percent, then the server accepts the sample upload](https://raw.githubusercontent.com/selldone/cli/master/_docs/images/success-deploy-message.png)
+
+| Signal | Meaning | Next action |
+| --- | --- | --- |
+| `100%` | The CLI has read the ZIP for transfer. | Wait for the response. |
+| **Upload accepted** | Selldone accepted the submission. | Open the printed link and check the version. |
+| **Ready** | That release is available to select. | [Preview it on your shop](https://github.com/selldone/cli/wiki/Preview-and-Rollback). |
+| Saved shop or domain selection | That scope now uses the selected layout. | Check its public address in a private window. |
+
+If the connection drops, look up the version in the dashboard before retrying. When the version already exists, use a fresh version for a different build.
+
+## Release the next version
+
+Suppose `1.0.2` is running on your shop. Keep `package` as `linen-studio-store`, update `version` in `manifest.json` to `1.0.3` and deploy again. Preview the new version on a test shop. Your other shops can stay on their previous selections until you choose to update them.
+
+[Illustrated guide](https://selldone.com/help/220-build-and-deploy-a-private-custom-layout) · [API reference](https://github.com/selldone/cli/wiki/Layout-Deployment-API) · [Rollback instructions](https://github.com/selldone/cli/wiki/Preview-and-Rollback)

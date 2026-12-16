@@ -1,23 +1,26 @@
-### [Selldone CLI](Home)
+### [Selldone CLI](https://github.com/selldone/cli/wiki)
 
-**Guides**
-- [Getting Started](Getting-Started)
-- [Commands](Commands)
-- [Deployment Workflow](Deployment-Workflow)
-- [Packaging Layouts](Packaging-Layouts)
-- [Authentication](Authentication)
-- [Layout Deployment API](Layout-Deployment-API)
-- [FAQ](FAQ)
+**Start building**
 
-**Ecosystem**
-- [Storefront](https://github.com/selldone/storefront/wiki)
-- [Storefront SDK](https://github.com/selldone/storefront-sdk/wiki)
-- [Backoffice SDK](https://github.com/selldone/backoffice-sdk/wiki)
-- [Components](https://github.com/selldone/components/wiki)
-- [Page Builder](https://github.com/selldone/pagebuilder/wiki)
-- [All repositories →](https://github.com/selldone)
+- [Getting started](https://github.com/selldone/cli/wiki/Getting-Started)
+- [Commands](https://github.com/selldone/cli/wiki/Commands)
+- [Authentication](https://github.com/selldone/cli/wiki/Authentication)
+- [AI and MCP](https://github.com/selldone/cli/wiki/AI-and-MCP)
 
-**Links**
-- [Repository](https://github.com/selldone/cli)
-- [selldone.com](https://selldone.com)
-- [Developer panel](https://selldone.com/developer)
+**Release a layout**
+
+- [Deployment workflow](https://github.com/selldone/cli/wiki/Deployment-Workflow)
+- [Packaging layouts](https://github.com/selldone/cli/wiki/Packaging-Layouts)
+- [Preview and rollback](https://github.com/selldone/cli/wiki/Preview-and-Rollback)
+- [Layout deployment API](https://github.com/selldone/cli/wiki/Layout-Deployment-API)
+- [FAQ and troubleshooting](https://github.com/selldone/cli/wiki/FAQ)
+
+**[Selldone](https://selldone.com)**
+
+- [My layouts](https://selldone.com/developer/layouts)
+- [Visual guide](https://selldone.com/help/220-build-and-deploy-a-private-custom-layout)
+- [Official layouts](https://selldone.com/custom-layouts)
+- [Developer docs](https://selldone.com/documents)
+- [Storefront source](https://github.com/selldone/storefront)
+- [CLI on npm](https://www.npmjs.com/package/selldone-cli)
+- [All projects](https://github.com/selldone)
